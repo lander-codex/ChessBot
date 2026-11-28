@@ -72,6 +72,28 @@ class Arm:
 
         return True
 
+    def can_reach(self, x, y, elbow_up=True, safety_margin=0):
+        """Comprueba IK y límites sin modificar el estado actual del brazo.
+
+        ``safety_margin`` reserva margen en los extremos del alcance para
+        que una casilla no se marque como válida por unos pocos milímetros.
+        """
+        distance = math.hypot(x, y)
+        if not (
+            abs(self.length1 - self.length2) + safety_margin <= distance
+            <= self.length1 + self.length2 - safety_margin
+        ):
+            return False
+
+        result = inverse_kinematics(x, y, self.length1, self.length2, elbow_up)
+        if result is None:
+            return False
+        angle1, angle2 = result
+        return (
+            MIN_ANGLE_1 <= angle1 <= MAX_ANGLE_1
+            and MIN_ANGLE_2 <= angle2 <= MAX_ANGLE_2
+        )
+
     def reset(self):
 
         self.angle1 = INITIAL_ANGLE_1

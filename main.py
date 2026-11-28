@@ -3,6 +3,8 @@ import pygame
 
 from Simulator.renderer import Renderer
 from Simulator.arm import Arm
+from Board.board import ChessBoard
+from Board.coordinates import square_name
 
 from Config.robot_config import (
     ARM_LENGTH_1,
@@ -23,6 +25,7 @@ pygame.display.set_caption("ChessBot Simulator V0.3")
 clock = pygame.time.Clock()
 
 arm = Arm(ARM_LENGTH_1, ARM_LENGTH_2)
+board = ChessBoard()
 
 renderer = Renderer(screen)
 
@@ -31,6 +34,7 @@ running = True
 # Estado del objetivo
 target = None
 target_reachable = False
+selected_square = None
 
 
 while running:
@@ -59,6 +63,7 @@ while running:
                 arm.reset()
                 target = None
                 target_reachable = False
+                selected_square = None
 
         # Seleccionar objetivo con el ratón
         if event.type == pygame.MOUSEBUTTONDOWN:
@@ -67,16 +72,20 @@ while running:
 
                 mouse_x, mouse_y = event.pos
 
-                # Convertir coordenadas de pantalla
-                # a coordenadas matemáticas del brazo
-
-                target_x = (
-                    mouse_x - renderer.origin_x
-                ) / renderer.scale
-
-                target_y = (
-                    renderer.origin_y - mouse_y
-                ) / renderer.scale
+                if renderer.side_rect.collidepoint(event.pos):
+                    target_x, target_y = renderer.side_screen_to_world(event.pos)
+                    selected_square = None
+                elif renderer.top_rect.collidepoint(event.pos):
+                    target_x, target_y = renderer.top_screen_to_world(event.pos)
+                    file_index = int((target_x - board.origin_x) // board.square_size)
+                    rank_index = int((target_y - board.origin_y) // board.square_size)
+                    selected_square = (
+                        square_name(file_index, rank_index)
+                        if 0 <= file_index < 8 and 0 <= rank_index < 8
+                        else None
+                    )
+                else:
+                    continue
 
                 target = (target_x, target_y)
 
@@ -85,39 +94,9 @@ while running:
                     target_y
                 )
 
-    renderer.draw_arm(arm)
-
-    # Dibujar objetivo
-    if target is not None:
-
-        screen_x = int(
-            renderer.origin_x + target[0] * renderer.scale
-        )
-
-        screen_y = int(
-            renderer.origin_y - target[1] * renderer.scale
-        )
-
-        color = (
-            (100, 220, 130)
-            if target_reachable
-            else (240, 80, 80)
-        )
-
-        pygame.draw.circle(
-            screen,
-            color,
-            (screen_x, screen_y),
-            9
-        )
-
-        pygame.draw.circle(
-            screen,
-            (255, 255, 255),
-            (screen_x, screen_y),
-            13,
-            2
-        )
+    renderer.draw_scene(
+        arm, board, target, target_reachable, selected_square
+    )
 
     pygame.display.flip()
 
